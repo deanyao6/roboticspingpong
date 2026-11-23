@@ -129,7 +129,7 @@ class TrajectoryNode(Node):
         ##############################################################
         # COMPUTE THE TRAJECTORY AT THIS TIME INSTANCE.
 
-        # # Stop after 15 sec.
+        # # Stop after 6 sec.
         if self.t > 6.0:
             self.future.set_result("Trajectory has ended")
             return
