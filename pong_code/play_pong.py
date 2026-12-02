@@ -18,7 +18,7 @@ from geometry_msgs.msg  import PoseStamped, TwistStamped
 from geometry_msgs.msg  import TransformStamped
 from sensor_msgs.msg    import JointState
 from std_msgs.msg       import Header, Float64
-
+ 
 # Grab the Utilities
 from utils.TransformHelpers     import *
 from utils.TrajectoryUtils      import *
@@ -108,7 +108,7 @@ class TrajectoryNode(Node):
         self.hpaddle = 0.016
         # bounce coeff
         self.e = 0.8
-        self.grav = np.array([0.0, 0.0, -9.81])
+        self.grav = np.array([0.0, 0.0, -9.8])
 
 
         ##############################################################
@@ -198,7 +198,7 @@ class TrajectoryNode(Node):
         # if (ball touches the plane of the paddle) and (ball is within the area of the paddle face) and (ball and paddle are moving towards each other)
         if (abs(dn) < self.rball + self.hpaddle/2) and (dr < self.rpaddle) and (vn * dn < 0):
             self.vball = self.vball - (1 + self.e) * vn * n
-            self.hit   = True
+            self.hit = True
         # if already hit
         if self.hit:
             self.vball = self.vball + self.dt * self.grav
