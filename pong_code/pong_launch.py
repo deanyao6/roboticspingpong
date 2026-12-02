@@ -135,9 +135,9 @@ class TrajectoryNode(Node):
             if (t1 < T < t2) and (x**2 + (z-0.6)**2 < 0.45**2) and (T > self.Tswing):
                 break
 
-        self.v0       = np.array([vh*np.sin(psi), -vh*np.cos(psi), vz0])
-        self.t1       = t1
-        self.wbounce  = w
+        self.v0 = np.array([vh*np.sin(psi), -vh*np.cos(psi), vz0])
+        self.t1 = t1
+        self.wbounce = w
         self.Tcontact = T
         return np.array([x, self.ycontact, z])           
 
@@ -234,9 +234,9 @@ class TrajectoryNode(Node):
         # Hitting the ball, then slowing the paddle down to zero, then returning to home
         if s < 0.0:
             qc, qcdot = self.q0, np.zeros(6)
-        elif t < self.Tswing:
+        elif s < self.Tswing:
             qc, qcdot = spline(s, self.Tswing, self.q0, self.qF, np.zeros(6), self.qF_dot)
-        elif t < self.Tswing + 0.5:
+        elif s < self.Tswing + 0.5:
             qc, qcdot = spline(s - self.Tswing, 0.5, self.qF, self.qEnd, self.qF_dot, np.zeros(6))
         else:
             qc, qcdot = goto(s - self.Tswing - 0.5, 1.0, self.qEnd, self.q0)
