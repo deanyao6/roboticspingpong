@@ -476,6 +476,30 @@
   <!-- ********************* Obstacles ******************* -->
   <!-- *************************************************** -->
 
+  <!-- *** Ball Launcher Post (cosmetic) *** -->
+
+  <!-- Post from the floor up to the launch point (0, 2.75, 0.75),
+       with a fixed barrel centered on the launch point.  The barrel
+       points at the robot (-Y), tilted 30deg up, the middle of the
+       0-60deg launch range.  It does not move with each shot. -->
+  <joint name="attach-launcher" type="fixed">
+    <parent link="world"/>
+    <child  link="launcher"/>
+    <origin xyz="0.00 2.75 0" rpy="0 0 0"/>
+  </joint>
+  <link name="launcher">
+    <visual>
+      <origin xyz="0 0 0.375" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.02" length="0.75"/></geometry>
+      <material name="gray"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.75" rpy="1.0472 0 0"/>
+      <geometry><cylinder radius="0.035" length="0.25"/></geometry>
+      <material name="orange"/>
+    </visual>
+  </link>
+
   <!-- pong ball -->
   <!-- <joint name="attach-ball" type="fixed">
     <parent link="world"/>
