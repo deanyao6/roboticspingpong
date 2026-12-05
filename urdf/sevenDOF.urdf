@@ -1,0 +1,352 @@
+<?xml version="1.0"?>
+
+<robot name="sevenDOF">
+
+  <!-- *************************************************** -->
+  <!--                     Kinematics                      -->
+  <!-- *************************************************** -->
+
+  <link name="world"/>
+
+  <joint name="theta1" type="continuous">
+    <parent link="world"/>
+    <child  link="link1"/>
+    <origin xyz="0 0 0.6" rpy="0 0 0"/>
+    <axis   xyz="0 0 1"/>
+  </joint>
+
+  <link name="link1"/>
+
+  <joint name="theta2" type="continuous">
+    <parent link="link1"/>
+    <child  link="link2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis   xyz="1 0 0"/>
+  </joint>
+
+  <link name="link2"/>
+
+  <joint name="theta3" type="continuous">
+    <parent link="link2"/>
+    <child  link="link3"/>
+    <origin xyz="0 0.16 0" rpy="0 0 0"/>
+    <axis   xyz="0 1 0"/>
+  </joint>
+
+  <link name="link3"/>
+
+  <joint name="theta4" type="continuous">
+    <parent link="link3"/>
+    <child  link="link4"/>
+    <origin xyz="0 0.16 0" rpy="0 0 0"/>
+    <axis   xyz="1 0 0"/>
+  </joint>
+
+  <link name="link4"/>
+
+  <joint name="theta5" type="continuous">
+    <parent link="link4"/>
+    <child  link="link5"/>
+    <origin xyz="0 0.13 0" rpy="0 0 0"/>
+    <axis   xyz="0 1 0"/>
+  </joint>
+
+  <link name="link5"/>
+
+  <joint name="theta6" type="continuous">
+    <parent link="link5"/>
+    <child  link="link6"/>
+    <origin xyz="0 0.13 0" rpy="0 0 0"/>
+    <axis   xyz="0 0 1"/>
+  </joint>
+
+  <link name="link6"/>
+
+  <joint name="theta7" type="continuous">
+    <parent link="link6"/>
+    <child  link="link7"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis   xyz="1 0 0"/>
+  </joint>
+
+  <link name="link7"/>
+
+  <joint name="final" type="fixed">
+    <parent link="link7"/>
+    <child  link="tip"/>
+    <origin xyz="0 0 0.15" rpy="0 0 0"/>
+  </joint>
+
+  <link name="tip"/>
+
+  <!-- *************************************************** -->
+  <!--                     RVIZ Colors                     -->
+  <!-- *************************************************** -->
+
+  <material name="gray"> <color rgba="0.60 0.60 0.60 1"/> </material>
+  <material name="black"> <color rgba="0 0 0 1"/> </material>
+  <material name="red"> <color rgba="1 0 0 1"/> </material>
+  <material name="orange"> <color rgba="1 0.65 0 1"/> </material>
+
+
+  <!-- *************************************************** -->
+  <!--              Building Blocks (Visual)               -->
+  <!-- *************************************************** -->
+
+  <!-- Base pole -->
+  <joint name="attach-mount1" type="fixed">
+    <parent link="world"/>
+    <child  link="mount1"/>
+  </joint>
+  <link name="mount1">
+    <visual name="base_pole">
+      <origin xyz="0 0 0.3" rpy="0 0 0"/>
+      <geometry>
+        <cylinder length="0.6" radius="0.02"/>
+      </geometry>
+      <material name="black"/>
+    </visual>
+  </link>
+
+
+  <!-- Base motor -->
+  <joint name="attach-motor1" type="fixed">
+    <parent link="world"/>
+    <child  link="motor1"/>
+  </joint>
+  <link name="motor1">
+    <visual name="motor1">
+      <origin xyz="0 0 0.3" rpy="0 0 0"/>
+      <geometry>
+        <cylinder length="0.1" radius="0.035"/>
+      </geometry>
+      <material name="gray"/>
+    </visual>
+  </link>
+
+
+  <!-- Shoulder motor -->
+  <joint name="attach-motor2" type="fixed">
+    <parent link="link1"/>
+    <child  link="motor2"/>
+  </joint>
+  <link name="motor2">
+    <visual name="motor2">
+      <origin xyz="0 0 0" rpy="0 1.5708 0"/>
+      <geometry>
+        <cylinder length="0.1" radius="0.035"/>
+      </geometry>
+      <material name="gray"/>
+    </visual>
+  </link>
+
+
+  <!-- Upper arm, first half -->
+  <joint name="attach-mount3" type="fixed">
+    <parent link="link2"/>
+    <child  link="mount3"/>
+  </joint>
+  <link name="mount3">
+    <visual name="upper_arm_proximal">
+      <origin xyz="0 0.08 0" rpy="1.5708 0 0"/>
+      <geometry>
+        <cylinder length="0.16" radius="0.02"/>
+      </geometry>
+      <material name="black"/>
+    </visual>
+  </link>
+
+
+  <!-- Upper arm roll motor -->
+  <joint name="attach-motor3" type="fixed">
+    <parent link="link2"/>
+    <child  link="motor3"/>
+  </joint>
+  <link name="motor3">
+    <visual name="motor3">
+      <origin xyz="0 0.16 0" rpy="1.5708 0 0"/>
+      <geometry>
+        <cylinder length="0.1" radius="0.035"/>
+      </geometry>
+      <material name="gray"/>
+    </visual>
+  </link>
+
+
+  <!-- Upper arm, second half -->
+  <joint name="attach-mount4" type="fixed">
+    <parent link="link3"/>
+    <child  link="mount4"/>
+  </joint>
+  <link name="mount4">
+    <visual name="upper_arm_distal">
+      <origin xyz="0 0.08 0" rpy="1.5708 0 0"/>
+      <geometry>
+        <cylinder length="0.16" radius="0.02"/>
+      </geometry>
+      <material name="black"/>
+    </visual>
+  </link>
+
+
+  <!-- Elbow motor -->
+  <joint name="attach-motor4" type="fixed">
+    <parent link="link3"/>
+    <child  link="motor4"/>
+  </joint>
+  <link name="motor4">
+    <visual name="motor4">
+      <origin xyz="0 0.16 0" rpy="0 1.5708 0"/>
+      <geometry>
+        <cylinder length="0.1" radius="0.035"/>
+      </geometry>
+      <material name="gray"/>
+    </visual>
+  </link>
+
+
+  <!-- Forearm, first half -->
+  <joint name="attach-mount5" type="fixed">
+    <parent link="link4"/>
+    <child  link="mount5"/>
+  </joint>
+  <link name="mount5">
+    <visual name="forearm_proximal">
+      <origin xyz="0 0.065 0" rpy="1.5708 0 0"/>
+      <geometry>
+        <cylinder length="0.13" radius="0.02"/>
+      </geometry>
+      <material name="black"/>
+    </visual>
+  </link>
+
+
+  <!-- Forearm roll motor -->
+  <joint name="attach-motor5" type="fixed">
+    <parent link="link4"/>
+    <child  link="motor5"/>
+  </joint>
+  <link name="motor5">
+    <visual name="motor5">
+      <origin xyz="0 0.13 0" rpy="1.5708 0 0"/>
+      <geometry>
+        <cylinder length="0.1" radius="0.035"/>
+      </geometry>
+      <material name="gray"/>
+    </visual>
+  </link>
+
+
+  <!-- Forearm, second half -->
+  <joint name="attach-mount6" type="fixed">
+    <parent link="link5"/>
+    <child  link="mount6"/>
+  </joint>
+  <link name="mount6">
+    <visual name="forearm_distal">
+      <origin xyz="0 0.065 0" rpy="1.5708 0 0"/>
+      <geometry>
+        <cylinder length="0.13" radius="0.02"/>
+      </geometry>
+      <material name="black"/>
+    </visual>
+  </link>
+
+
+  <!-- Wrist yaw motor -->
+  <joint name="attach-motor6" type="fixed">
+    <parent link="link5"/>
+    <child  link="motor6"/>
+  </joint>
+  <link name="motor6">
+    <visual name="motor6">
+      <origin xyz="0 0.13 0" rpy="0 0 0"/>
+      <geometry>
+        <cylinder length="0.07" radius="0.035"/>
+      </geometry>
+      <material name="gray"/>
+    </visual>
+  </link>
+
+
+  <!-- Wrist pitch motor -->
+  <joint name="attach-motor7" type="fixed">
+    <parent link="link6"/>
+    <child  link="motor7"/>
+  </joint>
+  <link name="motor7">
+    <visual name="motor7">
+      <origin xyz="0 0 0" rpy="0 1.5708 0"/>
+      <geometry>
+        <cylinder length="0.07" radius="0.035"/>
+      </geometry>
+      <material name="gray"/>
+    </visual>
+  </link>
+
+
+  <!-- Paddle handle -->
+  <joint name="attach-handbase" type="fixed">
+    <parent link="link7"/>
+    <child  link="handbase"/>
+  </joint>
+  <link name="handbase">
+    <visual name="paddle_handle">
+      <origin xyz="0 0 0.035" rpy="0 0 0"/>
+      <geometry>
+        <cylinder length="0.07" radius="0.02"/>
+      </geometry>
+      <material name="black"/>
+    </visual>
+  </link>
+
+
+  <!-- Paddle face -->
+  <joint name="attach-paddle" type="fixed">
+    <parent link="tip"/>
+    <child  link="paddle"/>
+  </joint>
+  <link name="paddle">
+    <visual name="paddle">
+      <origin xyz="0 0 0" rpy="1.5708 0 0"/>
+      <geometry>
+        <cylinder length="0.016" radius="0.08"/>
+      </geometry>
+      <material name="red"/>
+    </visual>
+  </link>
+
+
+  <!-- Launcher stand -->
+  <joint name="attach-launcher_support" type="fixed">
+    <parent link="world"/>
+    <child  link="launcher_support"/>
+  </joint>
+  <link name="launcher_support">
+    <visual name="support">
+      <origin xyz="0 2.75 0.375" rpy="0 0 0"/>
+      <geometry>
+        <cylinder length="0.75" radius="0.02"/>
+      </geometry>
+      <material name="black"/>
+    </visual>
+  </link>
+
+
+  <!-- Ball launcher -->
+  <joint name="attach-launcher" type="fixed">
+    <parent link="world"/>
+    <child  link="launcher"/>
+  </joint>
+  <link name="launcher">
+    <visual name="launcher">
+      <origin xyz="0 2.75 0.75" rpy="1.0472 0 0"/>
+      <geometry>
+        <cylinder length="0.25" radius="0.035"/>
+      </geometry>
+      <material name="orange"/>
+    </visual>
+  </link>
+
+
+</robot>

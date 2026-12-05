@@ -85,7 +85,12 @@ class TrajectoryNode(Node):
             q += np.linalg.pinv(J) @ (c * e)
 
 
-        self.qF = q.copy()
+        movement = q - self.q0
+        movement = (movement + np.pi) % (2 * np.pi) - np.pi
+        self.qF = movement + self.q0
+        
+        
+        # self.qF = q.copy()
         self.qF_dot = np.linalg.pinv(J) @ np.concatenate((vF, wF))
         # stopping position in one second
         self.qEnd = self.qF + 0.5 * self.qF_dot
