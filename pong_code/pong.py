@@ -30,6 +30,9 @@ from hw5code.KinematicChain     import KinematicChain
 from std_msgs.msg           import ColorRGBA
 from visualization_msgs.msg import Marker
 
+# Grab the repulsion torque function
+from hw7code.repulsion import repulsion
+
 
 
 #
@@ -61,6 +64,8 @@ class TrajectoryNode(Node):
         self.q0 = np.radians(np.array([0, -60, 0, 120, 90, 0, -90]))
         (self.p0, self.R0, _, _) = self.chain.fkin(self.q0)
 
+        self.qsec = np.radians(np.array([0, 0, 0, 120, 90, 0, -90]))
+
         self.qc = self.q0
         self.qcdot = np.zeros(7)
         self.errP = np.zeros(3)
@@ -83,9 +88,12 @@ class TrajectoryNode(Node):
         # ball launch stuff
         self.plaunch = np.array([0.0, 2.75, 0.75])
         self.vlaunch = 3.5
-        self.ycontact = 0.3
+        self.ycontact = 0.4
         self.Tswing = 0.5
         self.rng = np.random.default_rng()
+
+        # repulsion constant
+        self.c = 0.8
 
 
         ##############################################################
@@ -125,30 +133,70 @@ class TrajectoryNode(Node):
 
     def pick_launch(self):
         g = -self.grav[2]
-        D = self.plaunch[1] - self.ycontact
         h0 = self.plaunch[2] - self.rball
-        while True:
-            theta = self.rng.uniform(0.0, np.radians(60)) # launch angle
-            psi   = self.rng.uniform(-np.radians(8), np.radians(8))     # sideways aim
+        theta = self.rng.uniform(0.0, np.radians(60)) # launch angle
+        psi   = self.rng.uniform(-np.radians(30), np.radians(30))     # sideways aim
 
-            vh = self.vlaunch * np.cos(theta) # horizontal speed
-            vz0 = self.vlaunch * np.sin(theta) # vertical speed
-            T = D / (vh * np.cos(psi)) # time to reach the contact plane
-            w = np.sqrt(vz0**2 + 2*g*h0) # speed into the floor
-            t1 = (vz0 + w) / g # time of first bounce
-            t2 = t1 + 2*self.e*w / g # time of second bounce
-            tau = T - t1 # time since the bounce, at the plane
-            x = self.plaunch[0] + D * np.tan(psi)
-            z = self.rball + self.e*w*tau - 0.5*g*tau**2
-
-            if (t1 < T < t2) and (x**2 + (z-0.6)**2 < 0.45**2) and (T > self.Tswing):
-                break
+        vh = self.vlaunch * np.cos(theta) # horizontal speed
+        vz0 = self.vlaunch * np.sin(theta) # vertical speed
+        w = np.sqrt(vz0**2 + 2*g*h0)
 
         self.v0 = np.array([vh*np.sin(psi), -vh*np.cos(psi), vz0])
-        self.t1 = t1
+        self.t1 = (vz0 + w) / g
+        self.t2 = self.t1 + 2*self.e*w / g
         self.wbounce = w
-        self.Tcontact = T
-        return np.array([x, self.ycontact, z])           
+
+    
+    # Newton Raphson Loop -> returns joint angles and Jacobian at contact pose. If return none, out of reach.
+    def solve_contact(self, pF, nF):
+        q = self.q0.copy()
+        # NR loop
+        for i in range(100):
+            p, R, Jv, Jw = self.chain.fkin(q)
+            A = R[:, [0,2]].T 
+            J = np.vstack((Jv, A @ Jw))
+            e = np.concatenate((pF - p, A @ cross(R[:,1], nF)))
+
+            if np.linalg.norm(e) < 1e-3 and i > 0:
+                return q, J
+
+            # dinv
+            Jinv = J.T @ np.linalg.inv(J @ J.T + 0.1**2 * np.eye(5))
+            q += Jinv @ e
+        return None, None
+
+    def plan_contact(self):
+        best = None
+        L = 0.4
+        y_vals = [0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65]
+        for y in y_vals:
+            T = (self.plaunch[1] - y) / (-self.v0[1])
+            # has to be after first bounce and before second
+            if not (self.t1 < T < self.t2) or T < self.Tswing:
+                continue
+
+            pF, vF = self.ball_flight(T)
+
+            # check inside arms reach and clear of floor
+            if np.linalg.norm(pF - np.array([0.0, 0.0, 0.6])) > 0.68:
+                continue
+            if pF[2] < self.rpaddle + 0.02:
+                continue
+
+            if pF[0] >= 0:
+                nF = np.array([0.0, 1.0, 0.0])
+            else:
+                nF = np.array([0.0, -1.0, 0.0])
+
+            q, J = self.solve_contact(pF, nF)
+            if q is None:
+                continue
+            cond = np.linalg.cond(np.diag([1/L, 1/L, 1/L, 1, 1]) @ J)
+            if best is None or cond < best[0]:
+                best = (cond, pF, T, nF)
+        return best
+
+
 
     def ball_flight(self, t):
         g = -self.grav[2]
@@ -166,24 +214,25 @@ class TrajectoryNode(Node):
     def new_shot(self):
         # Predict ball contact position and time
         self.pF = self.pick_launch()
-
-        # Desired paddle orientation and velocity at contact
-        # forehand vs backhand determined by x pos of ball
-        # desired paddle normal vector (where the paddle faces) rather than the full orientation of the paddle
-        if self.pF[0] >= 0:
-            self.nF = np.array([0.0, 1.0, 0.0])
+        plan = self.plan_contact()
+        if plan is None:
+            self.swing = False
+            self.Tcontact = self.t2
+            self.get_logger().info("Ball out of reach, not swinging ")
+            # placeholder
         else:
-            self.nF = np.array([0.0, -1.0, 0.0])
-
-        self.n0 = self.R0[:,1] # init y axis
-        n = cross(self.n0, self.nF) # axis of rot between init -> final normal to paddle
-        self.n_axis = n / np.linalg.norm(n) # normalized
-        self.n_angle = acos(self.n0 @ self.nF) # how much angle rot needed from init -> final
+            self.swing = True
+            c, self.pF, self.Tcontact, self.nF = plan
+            self.get_logger().info(f"cond number: {c:.2f}, contact y: {self.pF[1]:.3f}")
+            self.n0 = self.R0[:, 1] # init y axis
+            n = cross(self.n0, self.nF) # axis of rot between init -> final normal to paddle
+            self.n_axis = n / np.linalg.norm(n) # normalized
+            self.n_angle = acos(self.n0 @ self.nF) # how much angle rot needed from init -> final
         
         self.vF = np.array([0.0, 1.0, 0.25])
 
         # Follow-through position
-        self.pEnd = self.pF + 0.25 * self.vF
+        # self.pEnd = self.pF + 0.25 * self.vF
 
         # Reset task-space errors
         self.errP = np.zeros(3)
@@ -221,7 +270,15 @@ class TrajectoryNode(Node):
             return
         
         # Hitting the ball, then slowing the paddle down to zero, then returning to home
-        if t < self.Tcontact:
+        if not self.swing:
+            # out of reach: hold the home position - placeholder for out of reach
+            qc, qcdot = self.q0.copy(), np.zeros(7)
+            pd, Rd, Jv, Jw = self.chain.fkin(qc)
+            nd = Rd[:,1]
+            vd = np.zeros(3)
+            wd = np.zeros(3)
+
+        elif t < self.Tcontact:
             pd, vd = spline(t, self.Tcontact, self.p0, self.pF, np.zeros(3), self.vF)
 
             s, sdot = goto(t, self.Tcontact, 0.0, 1.0)
@@ -232,7 +289,7 @@ class TrajectoryNode(Node):
 
         else:
             # Save joint configuration and velocity at transition
-            if not self.returning:
+            if self.swing and not self.returning:
                 self.qReturn = self.qc.copy()
                 self.qdotReturn = self.qcdot.copy()
                 self.returning = True
@@ -256,8 +313,14 @@ class TrajectoryNode(Node):
             J = np.vstack((Jv, A @ Jw))
             
             gamma = 0.03
-            Jpinv = np.linalg.inv(J.T @ J + gamma**2 * np.eye(7)) @ J.T
+            # Jpinv = np.linalg.inv(J.T @ J + gamma**2 * np.eye(7)) @ J.T
+            Jpinv = np.linalg.pinv(J.T @ J + gamma**2 * np.eye(7)) @ J.T
             comb_vec = np.concatenate((vd + self.lamP * ePlast, A @ (wd + self.lamR * eRlast)))
+
+            # null_space = np.eye(J.shape[1]) - (Jpinv @ J)
+            # qdot_sec = self.lamS * eSlast
+
+            # qcdot = (Jpinv @ comb_vec) + (null_space @ qdot_sec)
 
             qcdot = (Jpinv @ comb_vec)
 
@@ -268,7 +331,7 @@ class TrajectoryNode(Node):
         ptip, Rtip, Jv, Jw = self.chain.fkin(qc)
         self.errR = cross(Rtip[:,1], nd)
         self.errP = ep(pd, ptip)
-        self.errS = self.q0 - qc
+        self.errS = self.qsec - qc
         # Save the joint command position and task error.
         self.qc = qc
         self.qcdot = qcdot
