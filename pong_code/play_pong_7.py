@@ -271,19 +271,6 @@ class TrajectoryNode(Node):
         self.qc = qc
         self.qcdot = qcdot
 
-
-
-
-
-
-
-
-
-
-
-
-
-
         if (not self.hit) and t <= self.Tcontact:
             self.pball, self.vball = self.ball_flight(t)     # exact flight before contact
         else:
@@ -298,18 +285,6 @@ class TrajectoryNode(Node):
         dr = np.linalg.norm(r - dn * n) # how far from the middle of the paddle face the ball is - mesaured along the paddle
         vpad = vd + np.cross(wd, r) # paddle velo at the ball
         vn = (self.vball - vpad) @ n # velo of the ball relative to the paddle
-
-        # if (ball touches the plane of the paddle) and (ball is within the area of the paddle face) and (ball and paddle are moving towards each other)
-        # if (abs(dn) < self.rball + self.hpaddle/2) and (dr < self.rpaddle) and (vn * dn < 0):
-        #     self.vball = self.vball - (1 + self.e) * vn * n
-        #     self.hit = True
-        # if already hit
-        # if self.hit:
-        #     self.vball = self.vball + self.dt * self.grav
-        #     self.pball = self.pball + self.dt * self.vball
-        #     # hit the ground, so bounce
-        #     if self.pball[2] < self.rball and self.vball[2] < 0:
-        #         self.vball[2] = -self.e * self.vball[2]
 
         if (dn < self.rball + self.hpaddle/2) and (self.dnprev > 0) and (dr < self.rpaddle) and (vn < 0):
             self.vball = self.vball - (1 + self.e) * vn * n
