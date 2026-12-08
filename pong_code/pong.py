@@ -260,7 +260,7 @@ class TrajectoryNode(Node):
             plan = self.plan_contact()
 
         c, self.pF, self.Tcontact, self.nF = plan
-        self.get_logger().info(f"cond number: {c:.2f}, contact y: {self.pF[1]:.3f}")
+        # self.get_logger().info(f"cond number: {c:.2f}, contact y: {self.pF[1]:.3f}")
         self.n0 = self.R0[:, 1] # init y axis
         n = cross(self.n0, self.nF) # axis of rot between init -> final normal to paddle
         self.n_axis = n / np.linalg.norm(n) # normalized
@@ -332,17 +332,18 @@ class TrajectoryNode(Node):
         if not self.returning:
             # Compute the inverse kinematics
             ptip, Rtip, Jv, Jw = self.chain.fkin(qclast)
+            Rd = Rtip
             A = Rtip[:, [0,2]].T # 2x3
             J = np.vstack((Jv, A @ Jw))
             
             gamma = 0.03
-            Jpinv = np.linalg.inv(J.T @ J + gamma**2 * np.eye(7)) @ J.T
+            Jdinv = np.linalg.inv(J.T @ J + gamma**2 * np.eye(7)) @ J.T
             comb_vec = np.concatenate((vd + self.lamP * ePlast, A @ (wd + self.lamR * eRlast)))
 
             null_space = np.eye(J.shape[1]) - (np.linalg.pinv(J) @ J)
             qdot_sec = self.lamS * eSlast
 
-            qcdot = (Jpinv @ comb_vec) + (null_space @ qdot_sec)
+            qcdot = (Jdinv @ comb_vec) + (null_space @ qdot_sec)
 
             # Integrate the joint position.
             qc = qclast + self.dt * qcdot
@@ -401,14 +402,14 @@ class TrajectoryNode(Node):
             velocity=qcdot.tolist()))
         self.pubpose.publish(PoseStamped(
             header=header,
-            pose=Pose_from_Rp(Rtip,pd)))
+            pose=Pose_from_Rp(Rd,pd)))
         self.pubtwist.publish(TwistStamped(
             header=header,
             twist=Twist_from_vw(vd,wd)))
         self.tfbroad.sendTransform(TransformStamped(
             header=header,
             child_frame_id='desired',
-            transform=Transform_from_Rp(Rtip,pd)))
+            transform=Transform_from_Rp(Rd,pd)))
 
 
         # publish the ball to rviz
