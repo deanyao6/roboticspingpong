@@ -167,19 +167,32 @@ class TrajectoryNode(Node):
 
     def plan_contact(self):
         best = None
+        # fallback picks closest point in case the robot can't hit the ball
+        fallback = None
+
         L = 0.4
-        y_vals = [0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65]
+        center = np.array([0.0, 0.0, 0.6])
+        reach = 0.70
+
+        y_vals = np.arange(0, 0.70, 0.05)
+
         for y in y_vals:
             T = (self.plaunch[1] - y) / (-self.v0[1])
-            # has to be after first bounce and before second
-            if not (self.t1 < T < self.t2) or T < self.Tswing:
-                continue
 
-            pF, vF = self.ball_flight(T)
+            # if T < self.Tswing:
+            #     continue
 
-            # check inside arms reach and clear of floor
-            if np.linalg.norm(pF - np.array([0.0, 0.0, 0.6])) > 0.68:
-                continue
+            pball, vF = self.ball_flight(T)
+
+            r = pball - center
+            dist = np.linalg.norm(r)
+
+            # Project onto estimated reachable workspace
+            pF = pball.copy()
+            if dist > reach:
+                pF = center + reach * r / dist
+
+            # Check paddle clearance
             if pF[2] < self.rpaddle + 0.02:
                 continue
 
@@ -189,12 +202,70 @@ class TrajectoryNode(Node):
                 nF = np.array([0.0, -1.0, 0.0])
 
             q, J = self.solve_contact(pF, nF)
+
             if q is None:
                 continue
-            cond = np.linalg.cond(np.diag([1/L, 1/L, 1/L, 1, 1]) @ J)
-            if best is None or cond < best[0]:
-                best = (cond, pF, T, nF)
-        return best
+
+            cond = np.linalg.cond(
+                np.diag([1/L, 1/L, 1/L, 1, 1]) @ J
+            )
+
+            # discourages shots close to body if centered
+            if abs(pF[0]) < 0.15:
+                cond += 25 * (0.65 - pF[1])
+
+            miss = np.linalg.norm(pF - pball)
+
+            if miss < 1e-6:
+                # Actual contact possible: minimize conditioning
+                if best is None or cond < best[0]:
+                    best = (cond, pF, T, nF)
+            else:
+                # Actual contact impossible: minimize miss distance
+                if fallback is None or miss < fallback[0]:
+                    fallback = (miss, cond, pF, T, nF)
+
+        if best is not None:
+            return best
+
+        if fallback is not None:
+            return fallback[1:]
+
+        return None
+        # best = None
+        # fallback = None
+        # L = 0.4
+        # center = np.array([0.0, 0.0, 0.6])
+        # reach = 0.70
+        # y_vals = [0, 0.05, 0.10, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65]
+
+        # for y in y_vals:
+        #     T = (self.plaunch[1] - y) / (-self.v0[1])
+        #     # has to be after first bounce and before second
+        #     # if not (self.t1 < T < self.t2) or T < self.Tswing:
+        #     #     continue
+
+        #     pF, vF = self.ball_flight(T)
+
+        #     # check inside arms reach and clear of floor
+        #     if np.linalg.norm(pF - np.array([0.0, 0.0, 0.6])) > 0.68:
+        #         continue
+        #     if pF[2] < self.rpaddle + 0.02:
+        #         continue
+
+        #     if pF[0] >= 0:
+        #         nF = np.array([0.0, 1.0, 0.0])
+        #     else:
+        #         nF = np.array([0.0, -1.0, 0.0])
+
+        #     q, J = self.solve_contact(pF, nF)
+        #     if q is None:
+        #         continue
+        #     cond = np.linalg.cond(np.diag([1/L, 1/L, 1/L, 1, 1]) @ J)
+        #     if best is None or cond < best[0]:
+        #         best = (cond, pF, T, nF)
+        # return best
+
 
 
 
@@ -313,16 +384,17 @@ class TrajectoryNode(Node):
             J = np.vstack((Jv, A @ Jw))
             
             gamma = 0.03
-            # Jpinv = np.linalg.inv(J.T @ J + gamma**2 * np.eye(7)) @ J.T
-            Jpinv = np.linalg.pinv(J.T @ J + gamma**2 * np.eye(7)) @ J.T
+            Jpinv = np.linalg.inv(J.T @ J + gamma**2 * np.eye(7)) @ J.T
             comb_vec = np.concatenate((vd + self.lamP * ePlast, A @ (wd + self.lamR * eRlast)))
 
-            # null_space = np.eye(J.shape[1]) - (Jpinv @ J)
-            # qdot_sec = self.lamS * eSlast
 
-            # qcdot = (Jpinv @ comb_vec) + (null_space @ qdot_sec)
 
-            qcdot = (Jpinv @ comb_vec)
+            null_space = np.eye(J.shape[1]) - (np.linalg.pinv(J) @ J)
+            qdot_sec = self.lamS * eSlast
+
+            qcdot = (Jpinv @ comb_vec) + (null_space @ qdot_sec)
+
+            # qcdot = (Jpinv @ comb_vec)
 
             # Integrate the joint position.
             qc = qclast + self.dt * qcdot
@@ -331,7 +403,16 @@ class TrajectoryNode(Node):
         ptip, Rtip, Jv, Jw = self.chain.fkin(qc)
         self.errR = cross(Rtip[:,1], nd)
         self.errP = ep(pd, ptip)
-        self.errS = self.qsec - qc
+
+        self.errS = np.zeros(7)
+
+        if self.pF[0] > 0:
+            self.errS[0] = np.deg2rad(-135) - qc[0]
+        else:
+            self.errS[0] = np.deg2rad(135) - qc[0]
+        self.errS[1] = np.deg2rad(-45) - qc[1]
+        self.errS[3] = np.deg2rad(90) - qc[3]
+
         # Save the joint command position and task error.
         self.qc = qc
         self.qcdot = qcdot
